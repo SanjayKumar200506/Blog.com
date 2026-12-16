@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Logs &amp; Dev Outbox — Shared Journals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="{{ url_for('index') if user else url_for('login_page') }}">Shared Journals</a>
+        <nav class="nav-actions">
+            <a class="btn" href="{{ url_for('index') if user else url_for('login_page') }}">Back</a>
+            <button class="btn btn-primary" type="button" onclick="window.location.reload()">Refresh</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h1 style="margin-top: 0; font-size: 1.3rem;">Email Outbox &amp; Notification Logs</h1>
+            {% if not smtp_configured %}
+            <div class="alert alert-info">
+                <strong>Local Testing Mode:</strong> SMTP credentials are not configured in <code>.env</code> yet, so outgoing unique-password emails and post notifications appear here. Add your SMTP settings in <code>.env</code> to deliver to real inboxes.
+            </div>
+            {% endif %}
+
+            {% if logs %}
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Time (UTC)</th>
+                        <th>Recipient</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs %}
+                    <tr>
+                        <td style="white-space: nowrap;">{{ item.created_at }}</td>
+                        <td>{{ item.recipient_email }}</td>
+                        <td><span class="badge">{{ item.email_type }}</span></td>
+                        <td>{{ item.status }}</td>
+                        <td>
+                            <strong>{{ item.subject }}</strong>
+                            <pre class="email-body">{{ item.body }}</pre>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="muted">No emails logged yet.</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

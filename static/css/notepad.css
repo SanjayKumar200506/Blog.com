@@ -1,0 +1,389 @@
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #d9dde3;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    color: #111111;
+}
+
+.notepad-window {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    background: #f0f0f0;
+    border: 1px solid #7a7a7a;
+}
+
+/* Classic Windows Title Bar */
+.np-titlebar {
+    height: 32px;
+    background: #ffffff;
+    border-bottom: 1px solid #e0e0e0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 10px;
+    user-select: none;
+}
+
+.np-title-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #1a1a1a;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.np-admin-tag {
+    background: #eef4ff;
+    color: #0b57d0;
+    border: 1px solid #c7dbff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 2px;
+    text-transform: uppercase;
+}
+
+.np-window-controls {
+    display: flex;
+    height: 100%;
+}
+
+.np-win-btn {
+    width: 44px;
+    height: 100%;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #222222;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.np-win-btn:hover {
+    background: #e5e5e5;
+}
+
+.np-win-close:hover {
+    background: #e81123;
+    color: #ffffff;
+}
+
+/* Classic Windows Menu Bar */
+.np-menubar {
+    display: flex;
+    align-items: center;
+    background: #ffffff;
+    border-bottom: 1px solid #dcdcdc;
+    padding: 2px 6px;
+    gap: 2px;
+    position: relative;
+    user-select: none;
+}
+
+.np-menu-item {
+    position: relative;
+}
+
+.np-menu-trigger {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 3px 9px;
+    font-size: 12px;
+    color: #111111;
+    cursor: pointer;
+}
+
+.np-menu-trigger:hover,
+.np-menu-item.open .np-menu-trigger {
+    background: #e5f3ff;
+    border-color: #cce8ff;
+}
+
+.np-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 210px;
+    background: #f2f2f2;
+    border: 1px solid #cccccc;
+    box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.16);
+    padding: 3px 0;
+    z-index: 50;
+}
+
+.np-menu-item.open .np-dropdown {
+    display: block;
+}
+
+.np-dropdown button,
+.np-dropdown a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 5px 14px;
+    background: transparent;
+    border: none;
+    text-align: left;
+    font-size: 12px;
+    color: #111111;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.np-dropdown button:hover,
+.np-dropdown a:hover {
+    background: #91c9f7;
+}
+
+.np-shortcut {
+    color: #555555;
+    font-size: 11px;
+    margin-left: 16px;
+}
+
+.np-divider {
+    height: 1px;
+    background: #d7d7d7;
+    margin: 3px 0;
+}
+
+/* Notepad Format & Journal Bar */
+.np-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    background: #f5f5f5;
+    border-bottom: 1px solid #d0d0d0;
+    font-size: 12px;
+}
+
+.np-tool-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 10px;
+    border-right: 1px solid #d4d4d4;
+}
+
+.np-tool-group:last-child {
+    border-right: none;
+    padding-right: 0;
+    margin-left: auto;
+}
+
+.np-tool-group label {
+    font-size: 11px;
+    color: #333333;
+    font-weight: 600;
+}
+
+.np-name-input {
+    width: 230px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: "Segoe UI", sans-serif;
+    border: 1px solid #ababab;
+    background: #ffffff;
+    color: #111111;
+}
+
+.np-name-input:focus {
+    outline: none;
+    border-color: #0078d7;
+}
+
+.np-select {
+    padding: 3px 6px;
+    font-size: 12px;
+    border: 1px solid #ababab;
+    background: #ffffff;
+    color: #111111;
+}
+
+.np-btn {
+    padding: 3px 10px;
+    font-size: 12px;
+    border: 1px solid #ababab;
+    background: #ffffff;
+    color: #111111;
+    cursor: pointer;
+}
+
+.np-btn:hover {
+    background: #e5f1fb;
+    border-color: #0078d7;
+}
+
+.np-btn.active {
+    background: #cce4f7;
+    border-color: #005499;
+    font-weight: 700;
+}
+
+.np-btn-publish {
+    padding: 4px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid #005a9e;
+    background: #0078d7;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.np-btn-publish:hover {
+    background: #0066b8;
+}
+
+.np-btn-publish:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.np-color-input {
+    width: 26px;
+    height: 24px;
+    padding: 1px;
+    border: 1px solid #ababab;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.np-swatches {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+}
+
+.np-swatch {
+    width: 15px;
+    height: 15px;
+    border: 1px solid #767676;
+    padding: 0;
+    cursor: pointer;
+}
+
+.np-swatch:hover {
+    transform: scale(1.1);
+}
+
+/* Status Banner */
+.np-toast {
+    padding: 5px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid #d0d0d0;
+    display: none;
+}
+
+.np-toast.show {
+    display: block;
+}
+
+.np-toast.error {
+    background: #fde7e9;
+    color: #a80000;
+}
+
+.np-toast.success {
+    background: #dff6dd;
+    color: #107c10;
+}
+
+/* Main Notepad Writing Area */
+.np-editor-wrap {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.np-editor {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    padding: 12px 14px;
+    overflow-y: auto;
+    overflow-x: auto;
+    outline: none;
+    font-family: Consolas, "Lucida Console", "Courier New", monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: 0px;
+    color: #000000;
+    background-color: #ffffff;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    tab-size: 4;
+}
+
+.np-editor.no-wrap {
+    white-space: pre;
+    word-wrap: normal;
+}
+
+.np-editor:empty::before {
+    content: attr(data-placeholder);
+    color: #8c8c8c;
+    pointer-events: none;
+}
+
+.np-editor blockquote {
+    margin: 8px 0;
+    padding: 6px 12px;
+    border-left: 3px solid #0078d7;
+    background: rgba(0, 120, 215, 0.06);
+}
+
+.np-editor h1,
+.np-editor h2 {
+    margin: 6px 0;
+}
+
+/* Classic Windows Notepad Status Bar */
+.np-statusbar {
+    height: 24px;
+    background: #f0f0f0;
+    border-top: 1px solid #d7d7d7;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-size: 11px;
+    color: #333333;
+    user-select: none;
+}
+
+.np-statusbar.hidden {
+    display: none;
+}
+
+.np-status-cell {
+    padding: 0 12px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    border-left: 1px solid #d7d7d7;
+    white-space: nowrap;
+}
+
+.np-status-left {
+    margin-right: auto;
+    border-left: none;
+    color: #555555;
+}

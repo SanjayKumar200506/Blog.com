@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ journal.journal_name if journal else 'Untitled' }} - Notepad</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/notepad.css') }}">
+</head>
+<body>
+    <div class="notepad-window" id="notepadWindow">
+        <!-- Title Bar -->
+        <div class="np-titlebar">
+            <div class="np-title-left">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="2" y="1" width="12" height="14" fill="#e8f4fc" stroke="#2b7ab9" stroke-width="1.2"/>
+                    <line x1="4" y1="5" x2="12" y2="5" stroke="#2b7ab9" stroke-width="1.2"/>
+                    <line x1="4" y1="8" x2="12" y2="8" stroke="#2b7ab9" stroke-width="1.2"/>
+                    <line x1="4" y1="11" x2="10" y2="11" stroke="#2b7ab9" stroke-width="1.2"/>
+                </svg>
+                <span id="windowTitleText">{{ journal.journal_name if journal else 'Untitled' }} - Notepad</span>
+                <span class="np-admin-tag">Write as Admin &middot; {{ user.display_name }}</span>
+            </div>
+            <div class="np-window-controls">
+                <a class="np-win-btn" href="{{ url_for('index') }}" title="Back to Journals">&minus;</a>
+                <button class="np-win-btn" id="toggleWrapBtn" type="button" title="Toggle Word Wrap">&#9633;</button>
+                <a class="np-win-btn np-win-close" href="{{ url_for('index') }}" title="Close &amp; Return to Blog">&times;</a>
+            </div>
+        </div>
+
+        <!-- Menu Bar -->
+        <div class="np-menubar" id="npMenuBar">
+            <div class="np-menu-item">
+                <button class="np-menu-trigger" type="button">File</button>
+                <div class="np-dropdown">
+                    <button type="button" id="menuNewBtn">New Journal <span class="np-shortcut">Ctrl+N</span></button>
+                    <button type="button" id="menuPublishBtn">{{ 'Update Journal' if journal else 'Publish Journal' }} <span class="np-shortcut">Ctrl+S</span></button>
+                    <div class="np-divider"></div>
+                    <a href="{{ url_for('index') }}">Back to Shared Journals</a>
+                </div>
+            </div>
+            <div class="np-menu-item">
+                <button class="np-menu-trigger" type="button">Edit</button>
+                <div class="np-dropdown">
+                    <button type="button" id="menuUndoBtn">Undo <span class="np-shortcut">Ctrl+Z</span></button>
+                    <button type="button" id="menuRedoBtn">Redo <span class="np-shortcut">Ctrl+Y</span></button>
+                    <div class="np-divider"></div>
+                    <button type="button" id="menuSelectAllBtn">Select All <span class="np-shortcut">Ctrl+A</span></button>
+                    <button type="button" id="menuClearBtn">Clear Text</button>
+                </div>
+            </div>
+            <div class="np-menu-item">
+                <button class="np-menu-trigger" type="button">Format</button>
+                <div class="np-dropdown">
+                    <button type="button" id="menuBoldBtn">Bold <span class="np-shortcut">Ctrl+B</span></button>
+                    <button type="button" id="menuItalicBtn">Italic <span class="np-shortcut">Ctrl+I</span></button>
+                    <button type="button" id="menuUnderlineBtn">Underline <span class="np-shortcut">Ctrl+U</span></button>
+                    <button type="button" id="menuStrikeBtn">Strikethrough</button>
+                    <div class="np-divider"></div>
+                    <button type="button" id="menuUpperBtn">Transform: UPPERCASE</button>
+                    <button type="button" id="menuLowerBtn">Transform: lowercase</button>
+                    <button type="button" id="menuTitleCaseBtn">Transform: Title Case</button>
+                    <div class="np-divider"></div>
+                    <button type="button" id="menuWrapBtn">Word Wrap <span class="np-shortcut" id="wrapCheck">On</span></button>
+                    <button type="button" id="menuLargerBtn">Increase Text Size</button>
+                    <button type="button" id="menuSmallerBtn">Decrease Text Size</button>
+                    <button type="button" id="menuResetStyleBtn">Reset Classic Notepad Style</button>
+                </div>
+            </div>
+            <div class="np-menu-item">
+                <button class="np-menu-trigger" type="button">View</button>
+                <div class="np-dropdown">
+                    <button type="button" id="menuStatusBarBtn">Status Bar <span class="np-shortcut" id="statusBarCheck">On</span></button>
+                    <div class="np-divider"></div>
+                    <button type="button" id="presetClassicBtn">Classic Light Notepad</button>
+                    <button type="button" id="presetWarmBtn">Warm Journal Paper</button>
+                    <button type="button" id="presetDarkBtn">Dark Mode Notepad</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Format & Journal Controls Toolbar -->
+        <div class="np-toolbar">
+            <div class="np-tool-group">
+                <label for="journalNameInput">Journal Name:</label>
+                <input
+                    id="journalNameInput"
+                    class="np-name-input"
+                    type="text"
+                    maxlength="160"
+                    placeholder="Enter journal title..."
+                    value="{{ journal.journal_name if journal else '' }}"
+                    required
+                >
+            </div>
+
+            <div class="np-tool-group">
+                <label for="fontFamilySelect">Font:</label>
+                <select id="fontFamilySelect" class="np-select" title="Font Style">
+                    {% set current_ff = journal.font_family if journal else 'Consolas, "Lucida Console", monospace' %}
+                    <option value='Consolas, "Lucida Console", monospace' {% if current_ff == 'Consolas, "Lucida Console", monospace' %}selected{% endif %}>Consolas (Notepad)</option>
+                    <option value='"Lucida Console", Monaco, monospace' {% if current_ff == '"Lucida Console", Monaco, monospace' %}selected{% endif %}>Lucida Console</option>
+                    <option value='"Courier New", Courier, monospace' {% if current_ff == '"Courier New", Courier, monospace' %}selected{% endif %}>Courier New</option>
+                    <option value='"Segoe UI", system-ui, sans-serif' {% if current_ff == '"Segoe UI", system-ui, sans-serif' %}selected{% endif %}>Segoe UI (Clean)</option>
+                    <option value='Georgia, "Times New Roman", serif' {% if current_ff == 'Georgia, "Times New Roman", serif' %}selected{% endif %}>Georgia (Serif)</option>
+                    <option value='"Times New Roman", Times, serif' {% if current_ff == '"Times New Roman", Times, serif' %}selected{% endif %}>Times New Roman</option>
+                </select>
+
+                <label for="fontSizeSelect">Size:</label>
+                <select id="fontSizeSelect" class="np-select" title="Text Size (selection or whole note)">
+                    {% set current_size = journal.font_size if journal else 14 %}
+                    {% for sz in [10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36] %}
+                    <option value="{{ sz }}" {% if current_size == sz %}selected{% endif %}>{{ sz }}px</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="np-tool-group">
+                <button
+                    id="boldBtn"
+                    class="np-btn {{ 'active' if journal and journal.is_bold_default else '' }}"
+                    type="button"
+                    title="Bold (Ctrl+B)"
+                ><strong>B</strong></button>
+                <button id="italicBtn" class="np-btn" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+                <button id="underlineBtn" class="np-btn" type="button" title="Underline (Ctrl+U)"><u>U</u></button>
+                <button id="strikeBtn" class="np-btn" type="button" title="Strikethrough"><s>S</s></button>
+
+                <select id="blockStyleSelect" class="np-select" title="Apply Block Style to Selection">
+                    <option value="">Style...</option>
+                    <option value="div">Normal Text</option>
+                    <option value="h1">Heading 1</option>
+                    <option value="h2">Heading 2</option>
+                    <option value="blockquote">Quote Block</option>
+                </select>
+
+                <label for="textAlignSelect">Align:</label>
+                <select id="textAlignSelect" class="np-select" title="Text Alignment">
+                    {% set current_align = journal.text_align if journal and journal.text_align else 'left' %}
+                    <option value="left" {% if current_align == 'left' %}selected{% endif %}>Left</option>
+                    <option value="center" {% if current_align == 'center' %}selected{% endif %}>Center</option>
+                    <option value="right" {% if current_align == 'right' %}selected{% endif %}>Right</option>
+                    <option value="justify" {% if current_align == 'justify' %}selected{% endif %}>Justify</option>
+                </select>
+            </div>
+
+            <div class="np-tool-group">
+                <label for="lineSpacingSelect">Line Spacing:</label>
+                <select id="lineSpacingSelect" class="np-select" title="Line Spacing">
+                    {% set current_ls = journal.line_spacing if journal else 1.5 %}
+                    {% for ls in [1.0, 1.2, 1.4, 1.5, 1.8, 2.0, 2.5] %}
+                    <option value="{{ ls }}" {% if (current_ls - ls)|abs < 0.05 %}selected{% endif %}>{{ ls }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="letterSpacingSelect">Letter Spacing:</label>
+                <select id="letterSpacingSelect" class="np-select" title="Letter Spacing">
+                    {% set current_char_sp = journal.letter_spacing if journal else 0.0 %}
+                    {% for cs in [0, 0.5, 1, 1.5, 2, 3] %}
+                    <option value="{{ cs }}" {% if (current_char_sp - cs)|abs < 0.05 %}selected{% endif %}>{{ cs }}px</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="np-tool-group">
+                <label for="textColorInput">Text Color:</label>
+                <input
+                    id="textColorInput"
+                    class="np-color-input"
+                    type="color"
+                    value="{{ journal.text_color if journal else '#000000' }}"
+                    title="Text Color (selection or whole note)"
+                >
+                <span class="np-swatches" title="Quick Text Colors">
+                    <button type="button" class="np-swatch text-swatch" data-color="#000000" style="background:#000000;"></button>
+                    <button type="button" class="np-swatch text-swatch" data-color="#000080" style="background:#000080;"></button>
+                    <button type="button" class="np-swatch text-swatch" data-color="#006400" style="background:#006400;"></button>
+                    <button type="button" class="np-swatch text-swatch" data-color="#8B0000" style="background:#8B0000;"></button>
+                    <button type="button" class="np-swatch text-swatch" data-color="#FFFFFF" style="background:#FFFFFF;"></button>
+                </span>
+
+                <label for="highlightColorInput" style="margin-left: 6px;">Highlight:</label>
+                <input
+                    id="highlightColorInput"
+                    class="np-color-input"
+                    type="color"
+                    value="#FFF59D"
+                    title="Highlight selected text"
+                >
+                <button id="applyHighlightBtn" class="np-btn" type="button" title="Highlight Selected Text">Mark</button>
+
+                <label for="bgColorInput" style="margin-left: 6px;">Paper Color:</label>
+                <input
+                    id="bgColorInput"
+                    class="np-color-input"
+                    type="color"
+                    value="{{ journal.bg_color if journal else '#FFFFFF' }}"
+                    title="Notepad Background Color"
+                >
+                <span class="np-swatches" title="Quick Paper Colors">
+                    <button type="button" class="np-swatch bg-swatch" data-color="#FFFFFF" style="background:#FFFFFF;"></button>
+                    <button type="button" class="np-swatch bg-swatch" data-color="#FFFDF5" style="background:#FFFDF5;"></button>
+                    <button type="button" class="np-swatch bg-swatch" data-color="#F2EFE4" style="background:#F2EFE4;"></button>
+                    <button type="button" class="np-swatch bg-swatch" data-color="#1E1E1E" style="background:#1E1E1E;"></button>
+                </span>
+            </div>
+
+            <div class="np-tool-group">
+                <a class="np-btn" href="{{ url_for('index') }}" style="text-decoration:none;">Cancel</a>
+                <button id="publishBtn" class="np-btn-publish" type="button">
+                    {{ 'Update Journal' if journal else 'Publish Journal' }}
+                </button>
+            </div>
+        </div>
+
+        <div id="npToast" class="np-toast"></div>
+
+        <!-- Windows Notepad Canvas -->
+        <div class="np-editor-wrap">
+            <div
+                id="notepadEditor"
+                class="np-editor"
+                contenteditable="true"
+                spellcheck="true"
+                data-journal-id="{{ journal.id if journal else '' }}"
+                data-bold-default="{{ '1' if (journal and journal.is_bold_default) else '0' }}"
+                data-placeholder="Start typing your journal here just like Windows Notepad..."
+            >{% if journal %}{{ journal.content_html | safe }}{% endif %}</div>
+        </div>
+
+        <!-- Windows Notepad Status Bar -->
+        <div class="np-statusbar" id="npStatusBar">
+            <div class="np-status-cell np-status-left" id="saveHint">Ready &middot; Admin Mode (notifies all approved members on publish)</div>
+            <div class="np-status-cell" id="cursorPos">Ln 1, Col 1</div>
+            <div class="np-status-cell" id="wordCount">Words: 0</div>
+            <div class="np-status-cell" id="charCount">Chars: 0</div>
+            <div class="np-status-cell" id="styleSummary">14px &middot; Line 1.5</div>
+            <div class="np-status-cell">UTF-8</div>
+            <div class="np-status-cell">Windows (CRLF)</div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/notepad.js') }}"></script>
+</body>
+</html>

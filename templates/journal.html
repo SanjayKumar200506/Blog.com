@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ journal.journal_name }} — Shared Journals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="{{ url_for('index') }}">Shared Journals</a>
+        <nav class="nav-actions">
+            <a class="btn" href="{{ url_for('index') }}">Back to Feed</a>
+            <a class="btn btn-admin" href="{{ url_for('write_as_admin', journal_id=journal.id) }}">Edit in Notepad</a>
+            <button id="deleteJournalBtn" class="btn btn-danger" data-id="{{ journal.id }}" type="button">Delete</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        <article class="card">
+            <div class="journal-card-header">
+                <div>
+                    <h1 style="margin: 0; font-size: 1.5rem;">{{ journal.journal_name }}</h1>
+                    <div class="journal-meta">
+                        By <strong>{{ journal.author_name }}</strong> ({{ journal.author_email }}) &middot;
+                        Published <time class="local-time" datetime="{{ journal.created_at }}">{{ journal.created_at }}</time>
+                    </div>
+                </div>
+                {% if journal.written_as_admin %}
+                <span class="badge">Written as Admin</span>
+                {% endif %}
+            </div>
+
+            <div
+                class="journal-paper"
+                style="
+                    min-height: 300px;
+                    font-family: {{ journal.font_family }};
+                    font-size: {{ journal.font_size }}px;
+                    text-align: {{ journal.text_align or 'left' }};
+                    line-height: {{ journal.line_spacing }};
+                    letter-spacing: {{ journal.letter_spacing }}px;
+                    color: {{ journal.text_color }};
+                    background-color: {{ journal.bg_color }};
+                    font-weight: {{ 'bold' if journal.is_bold_default else 'normal' }};
+                "
+            >{{ journal.content_html | safe }}</div>
+        </article>
+    </main>
+
+    <script>
+        document.querySelectorAll("time.local-time").forEach((el) => {
+            const dt = new Date(el.getAttribute("datetime"));
+            if (!Number.isNaN(dt.getTime())) el.textContent = dt.toLocaleString();
+        });
+        document.getElementById("deleteJournalBtn").addEventListener("click", async (e) => {
+            const id = e.currentTarget.dataset.id;
+            if (!confirm("Delete this journal entry?")) return;
+            const res = await fetch(`/api/journals/${id}`, { method: "DELETE" });
+            if (res.ok) window.location.href = "/";
+        });
+    </script>
+</body>
+</html>

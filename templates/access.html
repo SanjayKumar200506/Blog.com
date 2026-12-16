@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access &amp; Members — Shared Journals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="{{ url_for('index') }}">Shared Journals</a>
+        <nav class="nav-actions">
+            <a class="btn" href="{{ url_for('index') }}">Back to Feed</a>
+            <a class="btn btn-admin" href="{{ url_for('write_as_admin') }}">Write as Admin</a>
+            <form method="post" action="{{ url_for('logout') }}" style="margin: 0;">
+                <button class="btn btn-danger" type="submit">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div id="accessMsg" class="alert hidden"></div>
+
+        {% if user.is_owner %}
+        <section class="card">
+            <h1 style="margin-top: 0; font-size: 1.35rem;">Access Requests</h1>
+            <p class="muted">
+                When someone enters an unregistered email on the login page, they can request access with their name and email ID. Approve them below to store their email for future access.
+            </p>
+            {% if access_requests %}
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email ID</th>
+                        <th>Status</th>
+                        <th>Requested</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in access_requests %}
+                    <tr>
+                        <td>{{ r.display_name }}</td>
+                        <td>{{ r.email }}</td>
+                        <td><span class="badge">{{ r.status }}</span></td>
+                        <td class="muted">{{ r.requested_at }}</td>
+                        <td style="display: flex; gap: 6px;">
+                            {% if r.status != 'approved' %}
+                            <button class="btn btn-primary approve-req-btn" data-id="{{ r.id }}" type="button">Approve</button>
+                            {% endif %}
+                            {% if r.status == 'pending' %}
+                            <button class="btn btn-danger deny-req-btn" data-id="{{ r.id }}" type="button">Deny</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="muted" style="margin: 0;">No access requests yet.</p>
+            {% endif %}
+        </section>
+
+        <section class="card">
+            <h2 style="margin-top: 0; font-size: 1.15rem;">Grant Access Directly</h2>
+            <p class="muted">
+                Pre-approve a friend's email ID so they can enter right away without waiting.
+            </p>
+            <form id="grantAccessForm" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <input id="grantName" class="input" type="text" placeholder="Friend Name" required style="flex: 1; min-width: 160px;">
+                <input id="grantEmail" class="input" type="email" placeholder="friend@example.com" required style="flex: 2; min-width: 220px;">
+                <button class="btn btn-primary" type="submit">Give Access</button>
+            </form>
+        </section>
+        {% else %}
+        <section class="card">
+            <div class="alert alert-info" style="margin-bottom: 0;">
+                You have approved member access — you can read all journals and click <strong>Write as Admin</strong> to publish. Only the blog owner can approve or revoke other emails.
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <h2 style="margin-top: 0; font-size: 1.15rem;">Approved Emails (Stored for Future Access)</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email ID</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Approved By</th>
+                        {% if user.is_owner %}
+                        <th>Action</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in members %}
+                    <tr>
+                        <td>{{ m.display_name }}</td>
+                        <td>{{ m.email }}</td>
+                        <td>{{ "Owner" if m.is_owner else "Member" }}</td>
+                        <td>{{ m.access_status }}</td>
+                        <td>{{ m.approved_by or "-" }}</td>
+                        {% if user.is_owner %}
+                        <td>
+                            {% if m.access_status == 'approved' and m.id != user.id %}
+                            <button class="btn btn-danger revoke-btn" data-id="{{ m.id }}" type="button">Revoke</button>
+                            {% elif m.id == user.id %}
+                            <span class="muted">You</span>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/access.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Local environment & secrets (NEVER commit Gmail App Passwords or secret keys)
+.env
+.env.*
+!.env.example
+
+# Local SQLite database (contains member emails and journals)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.log

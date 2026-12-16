@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Journals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="{{ url_for('index') }}">Shared Journals</a>
+        <nav class="nav-actions">
+            <span class="user-pill">{{ user.display_name }} ({{ user.email }}){% if user.is_owner %} &middot; Owner{% endif %}</span>
+            <a class="btn btn-admin" href="{{ url_for('write_as_admin') }}">Write as Admin</a>
+            <a class="btn" href="{{ url_for('access_page') }}">
+                Access &amp; Members
+                {% if user.is_owner and pending_count > 0 %}
+                <span class="count-pill">{{ pending_count }}</span>
+                {% endif %}
+            </a>
+            {% if dev_outbox_enabled %}
+            <a class="btn" href="{{ url_for('dev_outbox_page') }}">Email Logs</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('logout') }}" style="margin: 0;">
+                <button class="btn btn-danger" type="submit">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <div class="feed-header">
+                <div>
+                    <h1 style="margin: 0; font-size: 1.35rem;">All Journals</h1>
+                    <p class="muted" style="margin: 2px 0 0;">
+                        Newest journals appear at the top; older posts move down as new ones arrive.
+                    </p>
+                </div>
+                <a class="btn btn-admin" href="{{ url_for('write_as_admin') }}">+ Write as Admin</a>
+            </div>
+
+            <form id="searchForm" class="search-bar" method="get" action="{{ url_for('index') }}">
+                <input
+                    id="journalSearchInput"
+                    class="search-input"
+                    type="search"
+                    name="q"
+                    value="{{ query }}"
+                    placeholder="Search journals by name..."
+                    autocomplete="off"
+                >
+                <button class="btn btn-primary" type="submit">Search</button>
+                <button id="clearSearchBtn" class="btn {% if not query %}hidden{% endif %}" type="button">Clear</button>
+            </form>
+        </section>
+
+        <section id="journalsList">
+            {% if journals %}
+                {% for j in journals %}
+                <article class="card journal-card">
+                    <div class="journal-card-header">
+                        <div>
+                            <h2 class="journal-title">
+                                <a href="{{ url_for('view_journal', journal_id=j.id) }}">{{ j.journal_name }}</a>
+                            </h2>
+                            <div class="journal-meta">
+                                By <strong>{{ j.author_name }}</strong> ({{ j.author_email }}) &middot;
+                                <time class="local-time" datetime="{{ j.created_at }}">{{ j.created_at }}</time>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            {% if j.written_as_admin %}
+                            <span class="badge">Admin</span>
+                            {% endif %}
+                            <a class="btn" href="{{ url_for('write_as_admin', journal_id=j.id) }}">Edit</a>
+                        </div>
+                    </div>
+                    <div
+                        class="journal-paper"
+                        style="
+                            font-family: {{ j.font_family }};
+                            font-size: {{ j.font_size }}px;
+                            text-align: {{ j.text_align or 'left' }};
+                            line-height: {{ j.line_spacing }};
+                            letter-spacing: {{ j.letter_spacing }}px;
+                            color: {{ j.text_color }};
+                            background-color: {{ j.bg_color }};
+                            font-weight: {{ 'bold' if j.is_bold_default else 'normal' }};
+                        "
+                    >{{ j.content_html | safe }}</div>
+                </article>
+                {% endfor %}
+            {% else %}
+                <div class="card">
+                    <p class="muted" style="margin: 0;">
+                        {% if query %}
+                            No journals matched "{{ query }}".
+                        {% else %}
+                            No journals posted yet. Click <strong>Write as Admin</strong> to share the first entry!
+                        {% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/feed.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Journals — Enter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <div class="auth-wrap">
+        <div class="card">
+            <h1 style="margin-top: 0; font-size: 1.45rem;">Shared Journals</h1>
+            <p class="muted">
+                Private journal space for approved members. No password needed — just enter your approved email ID.
+            </p>
+
+            {% if logged_out %}
+            <div class="alert alert-info">
+                You signed out. Enter your email ID whenever you want to come back.
+            </div>
+            {% endif %}
+
+            <div id="authMessage" class="alert hidden"></div>
+
+            {% if needs_bootstrap %}
+            <div id="bootstrapSection">
+                <div class="alert alert-info">
+                    <strong>First-Time Setup:</strong> Register your name and email as the blog owner to get started.
+                </div>
+                <form id="bootstrapForm">
+                    <div class="form-group">
+                        <label for="bootstrapName">Your Name</label>
+                        <input class="input" id="bootstrapName" type="text" placeholder="e.g. Alex" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="bootstrapEmail">Your Email ID</label>
+                        <input class="input" id="bootstrapEmail" type="email" placeholder="you@example.com" required>
+                    </div>
+                    <button class="btn btn-primary" type="submit" style="width: 100%;">
+                        Initialize Blog &amp; Enter
+                    </button>
+                </form>
+            </div>
+            {% else %}
+            <form id="enterEmailForm">
+                <div class="form-group">
+                    <label for="enterEmail">Your Email ID</label>
+                    <input class="input" id="enterEmail" type="email" placeholder="name@example.com" required autofocus>
+                </div>
+                <button class="btn btn-primary" type="submit" style="width: 100%;">
+                    Enter Blog
+                </button>
+            </form>
+            <p class="muted" style="margin: 12px 0 0; font-size: 0.84rem; text-align: center;">
+                New here? Enter your email above to request access from the owner.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Request Access Popup Modal -->
+    <div id="requestModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modalTitle" style="margin: 0; font-size: 1.2rem;">Request Access</h2>
+                <button id="closeModalBtn" class="modal-close" type="button" aria-label="Close popup">&times;</button>
+            </div>
+            <p id="modalSubtitle" class="muted" style="margin-top: 6px;">
+                This email is not registered yet. Enter your name and email ID below to request access from the owner.
+            </p>
+
+            <div id="modalMessage" class="alert hidden"></div>
+
+            <form id="requestAccessForm">
+                <div class="form-group">
+                    <label for="reqName">Your Name</label>
+                    <input class="input" id="reqName" type="text" placeholder="Enter your full name" required>
+                </div>
+                <div class="form-group">
+                    <label for="reqEmail">Your Email ID</label>
+                    <input class="input" id="reqEmail" type="email" placeholder="you@example.com" required>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button class="btn" id="cancelModalBtn" type="button">Cancel</button>
+                    <button class="btn btn-primary" id="submitRequestBtn" type="submit">Request Access</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>

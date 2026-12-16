@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Journal Not Found</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1 style="margin-top: 0;">Journal Not Found</h1>
+            <p class="muted">The journal you requested does not exist or was deleted.</p>
+            <a class="btn btn-primary" href="{{ url_for('index') }}">Back to Shared Journals</a>
+        </div>
+    </div>
+</body>
+</html>
