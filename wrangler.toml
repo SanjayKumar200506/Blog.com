@@ -12,4 +12,4 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "shared-journals-db"
-database_id = "PASTE_YOUR_CLOUDFLARE_D1_DATABASE_ID_HERE"
+database_id = "582145a5-8f77-43e8-8c94-c05ff74d68fb"
