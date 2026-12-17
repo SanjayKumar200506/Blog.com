@@ -1,5 +1,4 @@
--- SQLite schema for Access-Controlled Journal Blog (Passwordless Email Access)
-PRAGMA foreign_keys = ON;
+-- Cloudflare D1 (SQLite) schema for Shared Journals
 
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
