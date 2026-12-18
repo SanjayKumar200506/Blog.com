@@ -335,3 +335,33 @@ pre.email-body {
     border-left: 3px solid #1f5eff;
     background: rgba(31, 94, 255, 0.06);
 }
+
+.comment-item {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: #fafbfc;
+}
+
+.comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+    font-size: 0.88rem;
+}
+
+.comment-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.94rem;
+    line-height: 1.55;
+}
+
+.word-counter-over {
+    color: var(--danger);
+    font-weight: 700;
+}

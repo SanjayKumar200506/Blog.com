@@ -86,6 +86,12 @@ export function validateTextAlign(value, fallback = "left") {
   return ALLOWED_TEXT_ALIGNS.has(cleaned) ? cleaned : fallback;
 }
 
+export function countWords(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
 export function clampInt(value, min, max, fallback) {
   const parsed = Number.parseInt(value, 10);
   if (Number.isNaN(parsed)) return fallback;

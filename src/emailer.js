@@ -36,20 +36,11 @@ async function recordEmailLog(
     .run();
 }
 
-export async function sendEmail(env, recipientEmail, subject, body, emailType) {
+async function deliverViaGmailWebhook(env, recipientEmail, subject, body) {
   const webhookUrl = String(env.GMAIL_WEBHOOK_URL || "").trim();
   const webhookSecret = String(env.GMAIL_WEBHOOK_SECRET || "").trim();
 
   if (!webhookUrl || !webhookSecret) {
-    await recordEmailLog(
-      env.DB,
-      recipientEmail,
-      subject,
-      body,
-      emailType,
-      "logged_no_webhook",
-      null
-    );
     return { ok: true, mode: "logged_no_webhook" };
   }
 
@@ -75,41 +66,35 @@ export async function sendEmail(env, recipientEmail, subject, body, emailType) {
 
     if (!res.ok || (parsed && parsed.ok === false)) {
       const errMsg = (parsed && parsed.error) || `HTTP ${res.status}`;
-      await recordEmailLog(
-        env.DB,
-        recipientEmail,
-        subject,
-        body,
-        emailType,
-        "failed",
-        errMsg
-      );
       return { ok: false, mode: errMsg };
     }
 
-    await recordEmailLog(
-      env.DB,
-      recipientEmail,
-      subject,
-      body,
-      emailType,
-      "sent_gmail",
-      null
-    );
     return { ok: true, mode: "sent_gmail" };
   } catch (err) {
-    const msg = String(err);
-    await recordEmailLog(
-      env.DB,
-      recipientEmail,
-      subject,
-      body,
-      emailType,
-      "failed",
-      msg
-    );
-    return { ok: false, mode: msg };
+    return { ok: false, mode: String(err) };
   }
+}
+
+export async function sendEmail(env, recipientEmail, subject, body, emailType) {
+  const result = await deliverViaGmailWebhook(
+    env,
+    recipientEmail,
+    subject,
+    body
+  );
+  const status = result.ok ? result.mode : "failed";
+  const errMsg = result.ok ? null : result.mode;
+
+  await recordEmailLog(
+    env.DB,
+    recipientEmail,
+    subject,
+    body,
+    emailType,
+    status,
+    errMsg
+  );
+  return result;
 }
 
 export async function notifyOwnersAccessRequest(
@@ -137,36 +122,54 @@ export async function notifyOwnersAccessRequest(
 
 export async function sendPostNotifications(
   env,
-  { journalId, journalName, authorName, authorEmail, previewText, baseUrl }
+  { journalId, journalName, authorName, baseUrl }
 ) {
-  const { results } = await env.DB.prepare(
-    "SELECT email, display_name FROM users WHERE access_status = 'approved'"
-  ).all();
-
-  if (!results || results.length === 0) return;
-
-  const rawPreview = String(previewText || "").trim();
-  const snippet =
-    rawPreview.length > 280 ? `${rawPreview.slice(0, 280)}...` : rawPreview;
   const journalUrl = `${baseUrl.replace(/\/+$/, "")}/journal/${journalId}`;
+  const commonMessage = `Admin wrote this blog ["${journalName}" - "By ${authorName}"]`;
+  const subject = commonMessage;
+  const emailBody = `${commonMessage}\n\nRead it here: ${journalUrl}\n`;
 
-  for (const member of results) {
-    const isAuthor =
-      String(member.email).toLowerCase() === String(authorEmail).toLowerCase();
-    const subject = isAuthor
-      ? `[Journal Published] ${journalName}`
-      : `[New Journal] ${journalName} — by ${authorName}`;
+  let logStatus = "logged_common";
+  let lastError = null;
 
-    const body = isAuthor
-      ? `Hi ${member.display_name},\n\n` +
-        `Your journal "${journalName}" has been published as Admin.\n\n` +
-        `Preview:\n${snippet || "(Empty note)"}\n\n` +
-        `Read it here: ${journalUrl}\n`
-      : `Hi ${member.display_name},\n\n` +
-        `${authorName} (${authorEmail}) just shared a new journal titled "${journalName}".\n\n` +
-        `Preview:\n${snippet || "(Empty note)"}\n\n` +
-        `Read the full journal: ${journalUrl}\n`;
+  if (isGmailWebhookConfigured(env)) {
+    const { results } = await env.DB.prepare(
+      "SELECT email FROM users WHERE access_status = 'approved'"
+    ).all();
+    const members = results || [];
+    let sentCount = 0;
+    let failCount = 0;
 
-    await sendEmail(env, member.email, subject, body, "post_notification");
+    for (const member of members) {
+      const res = await deliverViaGmailWebhook(
+        env,
+        member.email,
+        subject,
+        emailBody
+      );
+      if (res.ok) {
+        sentCount += 1;
+      } else {
+        failCount += 1;
+        lastError = res.mode;
+      }
+    }
+
+    if (failCount > 0 && sentCount === 0) {
+      logStatus = "failed";
+    } else if (sentCount > 0) {
+      logStatus = "sent_gmail";
+    }
   }
+
+  // Keep a single common notification entry in Email Logs without exposing blog content or individual emails.
+  await recordEmailLog(
+    env.DB,
+    "Common Notification",
+    subject,
+    `${commonMessage}\nLink: ${journalUrl}`,
+    "post_notification",
+    logStatus,
+    lastError
+  );
 }

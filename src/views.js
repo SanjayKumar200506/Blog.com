@@ -130,6 +130,7 @@ export function renderIndexPage({
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     ${badge}
+                    <a class="btn" href="/journal/${Number(j.id)}#comments">Comments (${Number(j.comment_count || 0)})</a>
                     <a class="btn" href="/write/${Number(j.id)}">Edit</a>
                 </div>
             </div>
@@ -218,11 +219,36 @@ export function renderIndexPage({
 </html>`;
 }
 
-export function renderJournalPage({ journal }) {
+export function renderJournalPage({ journal, comments = [], user = null }) {
   const adminBadge = journal.written_as_admin
     ? `<span class="badge">Written as Admin</span>`
     : "";
   const weight = journal.is_bold_default ? "bold" : "normal";
+
+  const commentsHtml = comments.length
+    ? comments
+        .map((c) => {
+          const canDelete =
+            user &&
+            (Boolean(user.is_owner) || Number(c.author_id) === Number(user.id));
+          const deleteBtn = canDelete
+            ? `<button class="btn btn-danger delete-comment-btn" data-comment-id="${Number(c.id)}" type="button" style="padding: 4px 10px; font-size: 0.8rem;">Delete</button>`
+            : "";
+          return `<div class="comment-item" data-comment-id="${Number(c.id)}">
+              <div class="comment-header">
+                  <div>
+                      <strong>${escapeHtml(c.author_name)}</strong>
+                      <span class="muted">(${escapeHtml(c.author_email)})</span> &middot;
+                      <time class="local-time muted" datetime="${escapeHtml(c.created_at)}">${escapeHtml(c.created_at)}</time> &middot;
+                      <span class="badge">${Number(c.word_count || 0)} words</span>
+                  </div>
+                  ${deleteBtn}
+              </div>
+              <div class="comment-body">${escapeHtml(c.comment_text)}</div>
+          </div>`;
+        })
+        .join("\n")
+    : `<p class="muted" id="noCommentsMsg" style="margin: 0;">No comments yet. Share your thoughts on this journal (up to 1000 words)!</p>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -270,20 +296,38 @@ export function renderJournalPage({ journal }) {
                 "
             >${journal.content_html}</div>
         </article>
+
+        <section class="card" id="comments">
+            <div class="feed-header" style="margin-bottom: 10px;">
+                <h2 style="margin: 0; font-size: 1.2rem;">Comments (<span id="commentCountVal">${comments.length}</span>)</h2>
+                <span class="muted">Up to 1000 words per comment</span>
+            </div>
+
+            <div id="commentMsg" class="alert hidden"></div>
+
+            <form id="commentForm" data-journal-id="${Number(journal.id)}" style="margin-bottom: 18px;">
+                <div class="form-group" style="margin-bottom: 8px;">
+                    <textarea
+                        id="commentInput"
+                        class="input"
+                        rows="5"
+                        placeholder="Write a comment for this blog (up to 1000 words)..."
+                        required
+                    ></textarea>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span id="commentWordCounter" class="muted">0 / 1000 words</span>
+                    <button id="submitCommentBtn" class="btn btn-primary" type="submit">Post Comment</button>
+                </div>
+            </form>
+
+            <div id="commentsList">
+                ${commentsHtml}
+            </div>
+        </section>
     </main>
 
-    <script>
-        document.querySelectorAll("time.local-time").forEach((el) => {
-            const dt = new Date(el.getAttribute("datetime"));
-            if (!Number.isNaN(dt.getTime())) el.textContent = dt.toLocaleString();
-        });
-        document.getElementById("deleteJournalBtn").addEventListener("click", async (e) => {
-            const id = e.currentTarget.dataset.id;
-            if (!confirm("Delete this journal entry?")) return;
-            const res = await fetch("/api/journals/" + id, { method: "DELETE" });
-            if (res.ok) window.location.href = "/";
-        });
-    </script>
+    <script src="/static/js/journal.js"></script>
 </body>
 </html>`;
 }
@@ -672,7 +716,10 @@ export function renderOutboxPage({ user, logs, gmailConfigured }) {
         <td style="white-space: nowrap;">${escapeHtml(item.created_at)}</td>
         <td>${escapeHtml(item.recipient_email)}</td>
         <td><span class="badge">${escapeHtml(item.email_type)}</span></td>
-        <td>${escapeHtml(item.status)}</td>
+        <td>
+            ${escapeHtml(item.status)}
+            ${item.error_message ? `<div class="muted" style="color: var(--danger); font-size: 0.8rem;">${escapeHtml(item.error_message)}</div>` : ""}
+        </td>
         <td>
             <strong>${escapeHtml(item.subject)}</strong>
             <pre class="email-body">${escapeHtml(item.body)}</pre>

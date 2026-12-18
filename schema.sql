@@ -56,6 +56,21 @@ CREATE TABLE IF NOT EXISTS journals (
 CREATE INDEX IF NOT EXISTS idx_journals_created_at ON journals(created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_journals_name ON journals(journal_name);
 
+CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    journal_id INTEGER NOT NULL,
+    author_id INTEGER NOT NULL,
+    author_email TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    comment_text TEXT NOT NULL,
+    word_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (journal_id) REFERENCES journals(id) ON DELETE CASCADE,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_journal_id ON comments(journal_id, created_at ASC, id ASC);
+
 CREATE TABLE IF NOT EXISTS email_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     recipient_email TEXT NOT NULL,

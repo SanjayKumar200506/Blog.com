@@ -8,6 +8,7 @@ import {
 import {
   clampFloat,
   clampInt,
+  countWords,
   sanitizeJournalHtml,
   validateFontFamily,
   validateHexColor,
@@ -86,6 +87,21 @@ async function ensureSchema(db) {
     ),
     db.prepare(
       `CREATE INDEX IF NOT EXISTS idx_journals_name ON journals(journal_name)`
+    ),
+    db.prepare(`CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      journal_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      author_email TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      comment_text TEXT NOT NULL,
+      word_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (journal_id) REFERENCES journals(id) ON DELETE CASCADE,
+      FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+    )`),
+    db.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_comments_journal_id ON comments(journal_id, created_at ASC, id ASC)`
     ),
     db.prepare(`CREATE TABLE IF NOT EXISTS email_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -509,12 +525,17 @@ export default {
       const query = String(url.searchParams.get("q") || "").trim();
       const stmt = query
         ? env.DB.prepare(
-            `SELECT * FROM journals
-             WHERE LOWER(journal_name) LIKE LOWER(?)
-             ORDER BY created_at DESC, id DESC`
+            `SELECT j.*,
+                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
+             FROM journals j
+             WHERE LOWER(j.journal_name) LIKE LOWER(?)
+             ORDER BY j.created_at DESC, j.id DESC`
           ).bind(`%${query}%`)
         : env.DB.prepare(
-            "SELECT * FROM journals ORDER BY created_at DESC, id DESC"
+            `SELECT j.*,
+                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
+             FROM journals j
+             ORDER BY j.created_at DESC, j.id DESC`
           );
       const { results } = await stmt.all();
 
@@ -533,12 +554,17 @@ export default {
       const query = String(url.searchParams.get("q") || "").trim();
       const stmt = query
         ? env.DB.prepare(
-            `SELECT * FROM journals
-             WHERE LOWER(journal_name) LIKE LOWER(?)
-             ORDER BY created_at DESC, id DESC`
+            `SELECT j.*,
+                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
+             FROM journals j
+             WHERE LOWER(j.journal_name) LIKE LOWER(?)
+             ORDER BY j.created_at DESC, j.id DESC`
           ).bind(`%${query}%`)
         : env.DB.prepare(
-            "SELECT * FROM journals ORDER BY created_at DESC, id DESC"
+            `SELECT j.*,
+                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
+             FROM journals j
+             ORDER BY j.created_at DESC, j.id DESC`
           );
       const { results } = await stmt.all();
       return jsonResponse({ ok: true, journals: results || [] });
@@ -556,7 +582,20 @@ export default {
       if (!journal) {
         return htmlResponse(renderNotFoundPage(), 404);
       }
-      return htmlResponse(renderJournalPage({ journal }));
+      const commentsRes = await env.DB.prepare(
+        `SELECT * FROM comments
+         WHERE journal_id = ?
+         ORDER BY created_at ASC, id ASC`
+      )
+        .bind(journalId)
+        .all();
+      return htmlResponse(
+        renderJournalPage({
+          journal,
+          comments: commentsRes.results || [],
+          user,
+        })
+      );
     }
 
     // --- Write as Admin (Windows Notepad) ---
@@ -650,8 +689,6 @@ export default {
           journalId,
           journalName,
           authorName: user.display_name,
-          authorEmail: user.email,
-          previewText: plainText,
           baseUrl,
         })
       );
@@ -739,6 +776,97 @@ export default {
       if (!res.meta || res.meta.changes === 0) {
         return jsonResponse({ ok: false, error: "Journal not found." }, 404);
       }
+      return jsonResponse({ ok: true });
+    }
+
+    // --- Blog Comments (Max 1000 words per comment) ---
+    const commentCreateMatch = /^\/api\/journals\/(\d+)\/comments$/.exec(path);
+    if (commentCreateMatch && method === "POST") {
+      const journalId = Number(commentCreateMatch[1]);
+      const journal = await env.DB.prepare(
+        "SELECT id FROM journals WHERE id = ?"
+      )
+        .bind(journalId)
+        .first();
+      if (!journal) {
+        return jsonResponse({ ok: false, error: "Journal not found." }, 404);
+      }
+
+      const data = await readJsonBody(request);
+      const commentText = String(data.comment_text || "").trim();
+      if (!commentText) {
+        return jsonResponse(
+          { ok: false, error: "Please write a comment before posting." },
+          400
+        );
+      }
+
+      const wordCount = countWords(commentText);
+      if (wordCount > 1000) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: `Comments cannot exceed 1000 words (yours has ${wordCount} words).`,
+          },
+          400
+        );
+      }
+
+      const now = utcNowIso();
+      const res = await env.DB.prepare(
+        `INSERT INTO comments
+          (journal_id, author_id, author_email, author_name, comment_text, word_count, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          journalId,
+          user.id,
+          user.email,
+          user.display_name,
+          commentText,
+          wordCount,
+          now
+        )
+        .run();
+
+      return jsonResponse(
+        {
+          ok: true,
+          comment: {
+            id: res.meta.last_row_id,
+            journal_id: journalId,
+            author_id: user.id,
+            author_email: user.email,
+            author_name: user.display_name,
+            comment_text: commentText,
+            word_count: wordCount,
+            created_at: now,
+          },
+        },
+        201
+      );
+    }
+
+    const commentDeleteMatch = /^\/api\/comments\/(\d+)$/.exec(path);
+    if (commentDeleteMatch && method === "DELETE") {
+      const commentId = Number(commentDeleteMatch[1]);
+      const comment = await env.DB.prepare(
+        "SELECT id, author_id FROM comments WHERE id = ?"
+      )
+        .bind(commentId)
+        .first();
+      if (!comment) {
+        return jsonResponse({ ok: false, error: "Comment not found." }, 404);
+      }
+      if (!user.is_owner && Number(comment.author_id) !== Number(user.id)) {
+        return jsonResponse(
+          { ok: false, error: "You can only delete your own comments." },
+          403
+        );
+      }
+      await env.DB.prepare("DELETE FROM comments WHERE id = ?")
+        .bind(commentId)
+        .run();
       return jsonResponse({ ok: true });
     }
 

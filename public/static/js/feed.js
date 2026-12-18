@@ -42,6 +42,7 @@ function renderJournals(journals, query) {
                     </div>
                     <div style="display:flex; gap:8px; align-items:center;">
                         ${badge}
+                        <a class="btn" href="/journal/${j.id}#comments">Comments (${Number(j.comment_count || 0)})</a>
                         <a class="btn" href="/write/${j.id}">Edit</a>
                     </div>
                 </div>
