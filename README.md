@@ -1,16 +1,22 @@
-# Shared Journals — Cloudflare Workers + D1 Blog
+# Shared Journals (v1.3) — Cloudflare Workers + D1 Blog
 
 A private, invite/approval-only journal blog running 24/7 on **Cloudflare Workers** + **Cloudflare D1 (SQLite)** + **HTML/CSS/JS**, with **Gmail notifications** via Google Apps Script and a **Windows Notepad** admin editor.
 
-## Features
+## Features (v1.3)
 
-- **Passwordless Email Access + Request Access Popup**:
-  - Approved friends enter using **only their Email ID** (no password required).
+- **Email ID + Name-as-Password Login + Request Access Popup**:
+  - Approved friends enter using their **Email ID** and their **Name** (considered as their password).
   - Unregistered emails open a **Request Access** popup asking for **Name** and **Email ID**.
-  - The blog owner approves requests at `/access` (or grants access directly), storing the email permanently in Cloudflare D1.
-- **Chronological Feed & Search**:
-  - Newest journals appear at the top; older posts move down as new ones arrive.
-  - Instant search bar by **Journal Name**.
+  - The blog owner approves requests at `/access` (visible only to the owner), storing the email permanently in Cloudflare D1.
+- **Profile Space & Admins Directory (`/profile`)**:
+  - Each member has their own profile space showing their Name (with **Update Name**, which also updates their login password), Email ID, and a list of their own journals with author-only **Edit Journal** controls.
+  - Includes an Admins Directory showing each admin's Name, Email ID, and a clickable link to their most recent blog.
+- **Organised Feed, Filter Search & Mandatory Flair (Genre)**:
+  - The front page shows clean, compact cards (clickable heading/title, admin name, Indian date & time `DD/MM/YYYY` IST, and genre flair) that open into a wide full-journal reader.
+  - Search bar filters by **All (Title & Admin)**, **Journal Name**, or **Admin Name**.
+  - Publishing requires a **Flair (Genre)** tag.
+- **1000-Word Comments**:
+  - Members can post and delete comments (up to 1000 words) on each journal page.
 - **Write as Admin (Windows Notepad Editor)**:
   - Every approved member sees **Write as Admin**, opening a Windows Notepad-style editor with **Font Family**, **Bold**, **Italic**, **Underline**, **Strikethrough**, **Headings / Quote Block**, **Text Case**, **Alignment**, **Text Size**, **Line & Letter Spacing**, **Text Color**, **Highlight Color**, and **Paper Color**.
 - **Gmail Notifications**:

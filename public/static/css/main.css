@@ -365,3 +365,42 @@ pre.email-body {
     color: var(--danger);
     font-weight: 700;
 }
+
+.container-wide {
+    max-width: 1080px;
+}
+
+.search-bar {
+    flex-wrap: wrap;
+}
+
+.search-select {
+    padding: 9px 10px;
+    font-size: 0.92rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--text);
+}
+
+.search-bar .search-input {
+    flex: 1;
+    min-width: 210px;
+    width: auto;
+}
+
+.flair-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 9px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border-radius: 999px;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+}
+
+.journal-card-compact {
+    padding: 16px 20px;
+}

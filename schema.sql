@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS journals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     journal_name TEXT NOT NULL,
+    flair TEXT NOT NULL DEFAULT 'General',
     content_html TEXT NOT NULL,
     content_text TEXT NOT NULL,
     font_size INTEGER NOT NULL DEFAULT 14,

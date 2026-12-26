@@ -1,5 +1,21 @@
 import { escapeHtml } from "./sanitizer.js";
 
+function formatIndianDateTime(iso) {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return String(iso);
+  return dt.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+}
+
 export function renderLoginPage({ needsBootstrap, loggedOut }) {
   const loggedOutAlert = loggedOut
     ? `<div class="alert alert-info">
@@ -31,12 +47,19 @@ export function renderLoginPage({ needsBootstrap, loggedOut }) {
             <label for="enterEmail">Your Email ID</label>
             <input class="input" id="enterEmail" type="email" placeholder="name@example.com" required autofocus>
         </div>
+        <div class="form-group">
+            <label for="enterName">Your Name (Password)</label>
+            <input class="input" id="enterName" type="password" placeholder="Enter your profile name" required>
+            <label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 400; font-size: 0.84rem; color: var(--muted); cursor: pointer;">
+                <input id="toggleEnterName" type="checkbox"> Show name
+            </label>
+        </div>
         <button class="btn btn-primary" type="submit" style="width: 100%;">
             Enter Blog
         </button>
       </form>
       <p class="muted" style="margin: 12px 0 0; font-size: 0.84rem; text-align: center;">
-          New here? Enter your email above to request access from the owner.
+          New here? Enter your email &amp; name above to request access from the owner.
       </p>`;
 
   return `<!DOCTYPE html>
@@ -44,15 +67,18 @@ export function renderLoginPage({ needsBootstrap, loggedOut }) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shared Journals — Enter</title>
+    <title>Shared Journals v1.3 — Enter</title>
     <link rel="stylesheet" href="/static/css/main.css">
 </head>
 <body>
     <div class="auth-wrap">
         <div class="card">
-            <h1 style="margin-top: 0; font-size: 1.45rem;">Shared Journals</h1>
-            <p class="muted">
-                Private journal space for approved members. No password needed — just enter your approved email ID.
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <h1 style="margin: 0; font-size: 1.45rem;">Shared Journals</h1>
+                <span class="badge">v1.3</span>
+            </div>
+            <p class="muted" style="margin-top: 8px;">
+                Private journal space for approved members. Enter your Email ID and your Name as your password.
             </p>
             ${loggedOutAlert}
             <div id="authMessage" class="alert hidden"></div>
@@ -97,6 +123,7 @@ export function renderIndexPage({
   pendingCount,
   journals,
   query,
+  filterBy = "all",
   outboxEnabled,
 }) {
   const ownerBadge = user.is_owner ? " &middot; Owner" : "";
@@ -107,6 +134,18 @@ export function renderIndexPage({
   const outboxLink = outboxEnabled
     ? `<a class="btn" href="/outbox">Email Logs</a>`
     : "";
+  /* FUTURE CO-OWNER UPDATION (v1.3):
+     Currently Access & Members is shown ONLY to the owner (user.is_owner).
+     When selective friends are made co-owners later, update this check to (user.is_owner || user.is_co_owner).
+     Previous shared button:
+     <a class="btn" href="/access">Access &amp; Members ${pendingPill}</a>
+  */
+  const accessLink = user.is_owner
+    ? `<a class="btn" href="/access">
+          Access &amp; Members
+          ${pendingPill}
+       </a>`
+    : "";
   const clearClass = query ? "" : "hidden";
 
   let journalsHtml = "";
@@ -116,37 +155,26 @@ export function renderIndexPage({
         const badge = j.written_as_admin
           ? `<span class="badge">Admin</span>`
           : "";
-        const weight = j.is_bold_default ? "bold" : "normal";
-        return `<article class="card journal-card">
-            <div class="journal-card-header">
+        const flairText = escapeHtml(j.flair || "General");
+        const indianTime = escapeHtml(formatIndianDateTime(j.created_at));
+        return `<article class="card journal-card journal-card-compact">
+            <div class="journal-card-header" style="margin-bottom: 0;">
                 <div>
-                    <h2 class="journal-title">
+                    <h2 class="journal-title" style="font-size: 1.28rem;">
                         <a href="/journal/${Number(j.id)}">${escapeHtml(j.journal_name)}</a>
                     </h2>
                     <div class="journal-meta">
-                        By <strong>${escapeHtml(j.author_name)}</strong> (${escapeHtml(j.author_email)}) &middot;
-                        <time class="local-time" datetime="${escapeHtml(j.created_at)}">${escapeHtml(j.created_at)}</time>
+                        By <strong>${escapeHtml(j.author_name)}</strong> &middot;
+                        Uploaded <time class="local-time" datetime="${escapeHtml(j.created_at)}">${indianTime}</time>
+                        <span class="flair-badge">${flairText}</span>
                     </div>
                 </div>
-                <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     ${badge}
                     <a class="btn" href="/journal/${Number(j.id)}#comments">Comments (${Number(j.comment_count || 0)})</a>
-                    <a class="btn" href="/write/${Number(j.id)}">Edit</a>
+                    <a class="btn btn-primary" href="/journal/${Number(j.id)}">Read</a>
                 </div>
             </div>
-            <div
-                class="journal-paper"
-                style="
-                    font-family: ${escapeHtml(j.font_family)};
-                    font-size: ${Number(j.font_size)}px;
-                    text-align: ${escapeHtml(j.text_align || "left")};
-                    line-height: ${Number(j.line_spacing)};
-                    letter-spacing: ${Number(j.letter_spacing)}px;
-                    color: ${escapeHtml(j.text_color)};
-                    background-color: ${escapeHtml(j.bg_color)};
-                    font-weight: ${weight};
-                "
-            >${j.content_html}</div>
         </article>`;
       })
       .join("\n");
@@ -167,14 +195,12 @@ export function renderIndexPage({
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">Shared Journals</a>
+        <a class="brand" href="/">Shared Journals <span class="badge" style="margin-left: 4px;">v1.3</span></a>
         <nav class="nav-actions">
             <span class="user-pill">${escapeHtml(user.display_name)} (${escapeHtml(user.email)})${ownerBadge}</span>
             <a class="btn btn-admin" href="/write">Write as Admin</a>
-            <a class="btn" href="/access">
-                Access &amp; Members
-                ${pendingPill}
-            </a>
+            <a class="btn" href="/profile">Profile</a>
+            ${accessLink}
             ${outboxLink}
             <form method="post" action="/logout" style="margin: 0;">
                 <button class="btn btn-danger" type="submit">Log Out</button>
@@ -195,13 +221,18 @@ export function renderIndexPage({
             </div>
 
             <form id="searchForm" class="search-bar" method="get" action="/">
+                <select id="searchFilterBy" name="by" class="search-select" title="Filter search by">
+                    <option value="all" ${filterBy === "all" ? "selected" : ""}>All (Title &amp; Admin)</option>
+                    <option value="title" ${filterBy === "title" ? "selected" : ""}>Journal Name</option>
+                    <option value="author" ${filterBy === "author" ? "selected" : ""}>Admin Name</option>
+                </select>
                 <input
                     id="journalSearchInput"
                     class="search-input"
                     type="search"
                     name="q"
                     value="${escapeHtml(query)}"
-                    placeholder="Search journals by name..."
+                    placeholder="Search by journal name or admin name..."
                     autocomplete="off"
                 >
                 <button class="btn btn-primary" type="submit">Search</button>
@@ -224,6 +255,13 @@ export function renderJournalPage({ journal, comments = [], user = null }) {
     ? `<span class="badge">Written as Admin</span>`
     : "";
   const weight = journal.is_bold_default ? "bold" : "normal";
+  const isAuthor = user && Number(journal.author_id) === Number(user.id);
+  const authorControls = isAuthor
+    ? `<a class="btn btn-admin" href="/write/${Number(journal.id)}">Edit in Notepad</a>
+       <button id="deleteJournalBtn" class="btn btn-danger" data-id="${Number(journal.id)}" type="button">Delete</button>`
+    : "";
+  const flairText = escapeHtml(journal.flair || "General");
+  const indianTime = escapeHtml(formatIndianDateTime(journal.created_at));
 
   const commentsHtml = comments.length
     ? comments
@@ -239,7 +277,7 @@ export function renderJournalPage({ journal, comments = [], user = null }) {
                   <div>
                       <strong>${escapeHtml(c.author_name)}</strong>
                       <span class="muted">(${escapeHtml(c.author_email)})</span> &middot;
-                      <time class="local-time muted" datetime="${escapeHtml(c.created_at)}">${escapeHtml(c.created_at)}</time> &middot;
+                      <time class="local-time muted" datetime="${escapeHtml(c.created_at)}">${escapeHtml(formatIndianDateTime(c.created_at))}</time> &middot;
                       <span class="badge">${Number(c.word_count || 0)} words</span>
                   </div>
                   ${deleteBtn}
@@ -260,22 +298,23 @@ export function renderJournalPage({ journal, comments = [], user = null }) {
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">Shared Journals</a>
+        <a class="brand" href="/">Shared Journals <span class="badge" style="margin-left: 4px;">v1.3</span></a>
         <nav class="nav-actions">
             <a class="btn" href="/">Back to Feed</a>
-            <a class="btn btn-admin" href="/write/${Number(journal.id)}">Edit in Notepad</a>
-            <button id="deleteJournalBtn" class="btn btn-danger" data-id="${Number(journal.id)}" type="button">Delete</button>
+            <a class="btn" href="/profile">Profile</a>
+            ${authorControls}
         </nav>
     </header>
 
-    <main class="container">
+    <main class="container container-wide">
         <article class="card">
             <div class="journal-card-header">
                 <div>
-                    <h1 style="margin: 0; font-size: 1.5rem;">${escapeHtml(journal.journal_name)}</h1>
+                    <h1 style="margin: 0; font-size: 1.55rem;">${escapeHtml(journal.journal_name)}</h1>
                     <div class="journal-meta">
                         By <strong>${escapeHtml(journal.author_name)}</strong> (${escapeHtml(journal.author_email)}) &middot;
-                        Published <time class="local-time" datetime="${escapeHtml(journal.created_at)}">${escapeHtml(journal.created_at)}</time>
+                        Published <time class="local-time" datetime="${escapeHtml(journal.created_at)}">${indianTime}</time>
+                        <span class="flair-badge">${flairText}</span>
                     </div>
                 </div>
                 ${adminBadge}
@@ -486,6 +525,28 @@ export function renderWritePage({ user, journal }) {
                     value="${journal ? escapeHtml(journal.journal_name) : ""}"
                     required
                 >
+                <label for="journalFlairInput">Flair (Genre):</label>
+                <input
+                    id="journalFlairInput"
+                    class="np-name-input"
+                    style="width: 150px;"
+                    type="text"
+                    maxlength="40"
+                    list="flairSuggestions"
+                    placeholder="e.g. Story, Tech..."
+                    value="${journal ? escapeHtml(journal.flair || "") : ""}"
+                    required
+                >
+                <datalist id="flairSuggestions">
+                    <option value="Personal">
+                    <option value="Story">
+                    <option value="Poetry">
+                    <option value="Thoughts">
+                    <option value="Daily Log">
+                    <option value="Tech">
+                    <option value="Travel">
+                    <option value="Review">
+                </datalist>
             </div>
 
             <div class="np-tool-group">
@@ -604,8 +665,16 @@ export function renderAccessPage({ user, members, accessRequests }) {
     })
     .join("");
 
-  const ownerSections = user.is_owner
-    ? `<section class="card">
+  /* FUTURE CO-OWNER / NON-OWNER ACCESS BLOCK (commented out for v1.3):
+     In v1.3, Access & Members is restricted strictly to the owner.
+     Previous non-owner view kept here for future co-owner updates:
+     : `<section class="card">
+         <div class="alert alert-info" style="margin-bottom: 0;">
+             You have approved member access — you can read all journals and click <strong>Write as Admin</strong> to publish. Only the blog owner can approve or revoke other emails.
+         </div>
+       </section>`
+  */
+  const ownerSections = `<section class="card">
         <h1 style="margin-top: 0; font-size: 1.35rem;">Access Requests</h1>
         <p class="muted">
             When someone enters an unregistered email on the login page, they can request access with their name and email ID. Approve them below to store their email for future access.
@@ -629,23 +698,19 @@ export function renderAccessPage({ user, members, accessRequests }) {
             <input id="grantEmail" class="input" type="email" placeholder="friend@example.com" required style="flex: 2; min-width: 220px;">
             <button class="btn btn-primary" type="submit">Give Access</button>
         </form>
-      </section>`
-    : `<section class="card">
-        <div class="alert alert-info" style="margin-bottom: 0;">
-            You have approved member access — you can read all journals and click <strong>Write as Admin</strong> to publish. Only the blog owner can approve or revoke other emails.
-        </div>
       </section>`;
 
   const memberRows = members
     .map((m) => {
+      const editNameBtn = `<button class="btn edit-member-name-btn" data-id="${Number(m.id)}" data-name="${escapeHtml(m.display_name)}" type="button">Edit Name</button>`;
       let actionCell = "";
       if (user.is_owner) {
         if (m.access_status === "approved" && Number(m.id) !== Number(user.id)) {
-          actionCell = `<td><button class="btn btn-danger revoke-btn" data-id="${Number(m.id)}" type="button">Revoke</button></td>`;
+          actionCell = `<td style="display: flex; gap: 6px; flex-wrap: wrap;">${editNameBtn}<button class="btn btn-danger revoke-btn" data-id="${Number(m.id)}" type="button">Revoke</button></td>`;
         } else if (Number(m.id) === Number(user.id)) {
-          actionCell = `<td><span class="muted">You</span></td>`;
+          actionCell = `<td style="display: flex; gap: 6px; align-items: center;">${editNameBtn}<span class="muted">You</span></td>`;
         } else {
-          actionCell = `<td></td>`;
+          actionCell = `<td>${editNameBtn}</td>`;
         }
       }
       return `<tr>
@@ -669,9 +734,10 @@ export function renderAccessPage({ user, members, accessRequests }) {
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">Shared Journals</a>
+        <a class="brand" href="/">Shared Journals <span class="badge" style="margin-left: 4px;">v1.3</span></a>
         <nav class="nav-actions">
             <a class="btn" href="/">Back to Feed</a>
+            <a class="btn" href="/profile">Profile</a>
             <a class="btn btn-admin" href="/write">Write as Admin</a>
             <form method="post" action="/logout" style="margin: 0;">
                 <button class="btn btn-danger" type="submit">Log Out</button>
@@ -806,6 +872,177 @@ export function renderMissingDbPage() {
             </ol>
         </div>
     </div>
+</body>
+</html>`;
+}
+
+export function renderProfilePage({
+  user,
+  profiles,
+  myJournals = [],
+  pendingCount,
+  outboxEnabled,
+}) {
+  const ownerBadge = user.is_owner ? " &middot; Owner" : "";
+  const pendingPill =
+    user.is_owner && pendingCount > 0
+      ? `<span class="count-pill">${pendingCount}</span>`
+      : "";
+  const accessLink = user.is_owner
+    ? `<a class="btn" href="/access">
+          Access &amp; Members
+          ${pendingPill}
+       </a>`
+    : "";
+  const outboxLink = outboxEnabled
+    ? `<a class="btn" href="/outbox">Email Logs</a>`
+    : "";
+
+  const myProfile =
+    profiles.find((p) => Number(p.id) === Number(user.id)) || user;
+  const myRecentBlogHtml = myProfile.recent_journal_id
+    ? `<a href="/journal/${Number(myProfile.recent_journal_id)}">${escapeHtml(myProfile.recent_journal_name)}</a>`
+    : `<span class="muted">No blog posted yet</span>`;
+
+  const myJournalsRows = myJournals.length
+    ? myJournals
+        .map(
+          (j) => `<tr>
+              <td><a href="/journal/${Number(j.id)}"><strong>${escapeHtml(j.journal_name)}</strong></a></td>
+              <td><span class="flair-badge">${escapeHtml(j.flair || "General")}</span></td>
+              <td><time class="local-time" datetime="${escapeHtml(j.created_at)}">${escapeHtml(formatIndianDateTime(j.created_at))}</time></td>
+              <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <a class="btn" href="/journal/${Number(j.id)}">Read</a>
+                  <a class="btn btn-admin" href="/write/${Number(j.id)}">Edit Journal</a>
+              </td>
+          </tr>`
+        )
+        .join("")
+    : "";
+
+  const profileRows = profiles
+    .map((p) => {
+      const roleBadge = p.is_owner
+        ? `<span class="badge">Owner</span>`
+        : `<span class="badge">Admin</span>`;
+      const recentLink = p.recent_journal_id
+        ? `<a href="/journal/${Number(p.recent_journal_id)}"><strong>${escapeHtml(p.recent_journal_name)}</strong></a>
+           <div class="muted" style="font-size: 0.8rem;"><time class="local-time" datetime="${escapeHtml(p.recent_journal_at)}">${escapeHtml(formatIndianDateTime(p.recent_journal_at))}</time></div>`
+        : `<span class="muted">No blog posted yet</span>`;
+      const isMe = Number(p.id) === Number(user.id) ? ` <span class="muted">(You)</span>` : "";
+
+      return `<tr>
+          <td><strong>${escapeHtml(p.display_name)}</strong>${isMe}</td>
+          <td>${escapeHtml(p.email)}</td>
+          <td>${roleBadge}</td>
+          <td>${recentLink}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile — Shared Journals v1.3</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">Shared Journals <span class="badge" style="margin-left: 4px;">v1.3</span></a>
+        <nav class="nav-actions">
+            <span class="user-pill">${escapeHtml(user.display_name)} (${escapeHtml(user.email)})${ownerBadge}</span>
+            <a class="btn" href="/">Back to Feed</a>
+            <a class="btn btn-admin" href="/write">Write as Admin</a>
+            ${accessLink}
+            ${outboxLink}
+            <form method="post" action="/logout" style="margin: 0;">
+                <button class="btn btn-danger" type="submit">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h1 style="margin-top: 0; font-size: 1.35rem;">Your Profile Space</h1>
+            <div style="display: grid; gap: 6px; margin-bottom: 16px; font-size: 0.95rem;">
+                <div><strong>Name (Login Password):</strong> <span id="currentMyName">${escapeHtml(user.display_name)}</span></div>
+                <div><strong>Email ID:</strong> ${escapeHtml(user.email)}</div>
+                <div><strong>Your Recent Blog:</strong> ${myRecentBlogHtml}</div>
+            </div>
+
+            <div id="profileMsg" class="alert hidden"></div>
+
+            <form id="editMyNameForm" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <input
+                    id="myNewName"
+                    class="input"
+                    type="text"
+                    maxlength="80"
+                    value="${escapeHtml(user.display_name)}"
+                    placeholder="Enter your new name"
+                    required
+                    style="flex: 1; min-width: 220px;"
+                >
+                <button class="btn btn-primary" type="submit">Update Name</button>
+            </form>
+            <p class="muted" style="margin: 8px 0 0; font-size: 0.84rem;">
+                Note: Your name is used as your password on the login page. Changing it here updates your login password immediately.
+            </p>
+        </section>
+
+        <section class="card">
+            <div class="feed-header" style="margin-bottom: 10px;">
+                <h2 style="margin: 0; font-size: 1.2rem;">Your Journals (${myJournals.length})</h2>
+                <a class="btn btn-admin" href="/write">+ Write as Admin</a>
+            </div>
+            <p class="muted">
+                Only you can edit or delete the journals you wrote.
+            </p>
+            ${
+              myJournals.length
+                ? `<div style="overflow-x: auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Journal Name</th>
+                                <th>Flair</th>
+                                <th>Uploaded (IST)</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>${myJournalsRows}</tbody>
+                    </table>
+                  </div>`
+                : `<p class="muted" style="margin: 0;">You haven't written any journals yet.</p>`
+            }
+        </section>
+
+        <section class="card">
+            <h2 style="margin-top: 0; font-size: 1.2rem;">Admins Profile Directory</h2>
+            <p class="muted">
+                Click any admin's recent blog to go straight to that journal.
+            </p>
+            <div style="overflow-x: auto;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Admin Name</th>
+                            <th>Email ID</th>
+                            <th>Role</th>
+                            <th>Recent Blog</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${profileRows}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/js/profile.js"></script>
 </body>
 </html>`;
 }

@@ -22,6 +22,7 @@ import {
   renderMissingDbPage,
   renderNotFoundPage,
   renderOutboxPage,
+  renderProfilePage,
   renderWritePage,
 } from "./views.js";
 
@@ -64,6 +65,7 @@ async function ensureSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS journals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       journal_name TEXT NOT NULL,
+      flair TEXT NOT NULL DEFAULT 'General',
       content_html TEXT NOT NULL,
       content_text TEXT NOT NULL,
       font_size INTEGER NOT NULL DEFAULT 14,
@@ -114,7 +116,63 @@ async function ensureSchema(db) {
       created_at TEXT NOT NULL
     )`),
   ]);
+
+  // Safely add flair column if upgrading an existing D1 journals table
+  const journalCols = await db.prepare("PRAGMA table_info(journals)").all();
+  const colNames = new Set((journalCols.results || []).map((c) => c.name));
+  if (!colNames.has("flair")) {
+    await db
+      .prepare("ALTER TABLE journals ADD COLUMN flair TEXT NOT NULL DEFAULT 'General'")
+      .run();
+  }
+
   schemaReady = true;
+}
+
+async function queryJournals(db, query, filterBy) {
+  const q = String(query || "").trim();
+  const by = ["title", "author", "all"].includes(filterBy) ? filterBy : "all";
+  const baseSelect = `
+    SELECT j.id, j.journal_name, j.flair, j.author_id, j.author_email, j.author_name,
+           j.written_as_admin, j.created_at, j.updated_at,
+           (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
+    FROM journals j
+  `;
+
+  if (!q) {
+    const { results } = await db
+      .prepare(`${baseSelect} ORDER BY j.created_at DESC, j.id DESC`)
+      .all();
+    return results || [];
+  }
+
+  const pattern = `%${q}%`;
+  if (by === "title") {
+    const { results } = await db
+      .prepare(
+        `${baseSelect} WHERE LOWER(j.journal_name) LIKE LOWER(?) ORDER BY j.created_at DESC, j.id DESC`
+      )
+      .bind(pattern)
+      .all();
+    return results || [];
+  }
+  if (by === "author") {
+    const { results } = await db
+      .prepare(
+        `${baseSelect} WHERE LOWER(j.author_name) LIKE LOWER(?) ORDER BY j.created_at DESC, j.id DESC`
+      )
+      .bind(pattern)
+      .all();
+    return results || [];
+  }
+
+  const { results } = await db
+    .prepare(
+      `${baseSelect} WHERE LOWER(j.journal_name) LIKE LOWER(?) OR LOWER(j.author_name) LIKE LOWER(?) ORDER BY j.created_at DESC, j.id DESC`
+    )
+    .bind(pattern, pattern)
+    .all();
+  return results || [];
 }
 
 function htmlResponse(html, status = 200, extraHeaders = {}) {
@@ -342,6 +400,7 @@ export default {
     if (path === "/api/auth/enter" && method === "POST") {
       const data = await readJsonBody(request);
       const email = String(data.email || "").trim().toLowerCase();
+      const name = String(data.name || "").trim();
 
       if (!isValidEmail(email)) {
         return jsonResponse(
@@ -351,12 +410,33 @@ export default {
       }
 
       const found = await env.DB.prepare(
-        "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND access_status = 'approved'"
+        "SELECT id, display_name FROM users WHERE LOWER(email) = LOWER(?) AND access_status = 'approved'"
       )
         .bind(email)
         .first();
 
       if (found) {
+        if (!name) {
+          return jsonResponse(
+            {
+              ok: false,
+              registered: true,
+              error: "Please enter your name (password) to log in.",
+            },
+            400
+          );
+        }
+        if (name !== String(found.display_name || "").trim()) {
+          return jsonResponse(
+            {
+              ok: false,
+              registered: true,
+              error:
+                "Incorrect name (password) for this email. Check exact spelling and capitalization.",
+            },
+            401
+          );
+        }
         return openSessionResponse(env.DB, found.id, "/", isHttps);
       }
 
@@ -371,6 +451,7 @@ export default {
           ok: false,
           registered: false,
           email,
+          name,
           request_status: reqRow ? reqRow.status : null,
           error: "This email is not registered yet. Please request access.",
         },
@@ -511,7 +592,7 @@ export default {
           401
         );
       }
-      if (path === "/" || path === "/write" || path === "/access" || path === "/invites" || path.startsWith("/journal/") || path.startsWith("/write/")) {
+      if (path === "/" || path === "/write" || path === "/profile" || path === "/access" || path === "/invites" || path.startsWith("/journal/") || path.startsWith("/write/")) {
         return redirectResponse("/login");
       }
       if (env.ASSETS) {
@@ -523,28 +604,16 @@ export default {
     // --- Blog Feed & Search ---
     if (path === "/" && method === "GET") {
       const query = String(url.searchParams.get("q") || "").trim();
-      const stmt = query
-        ? env.DB.prepare(
-            `SELECT j.*,
-                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
-             FROM journals j
-             WHERE LOWER(j.journal_name) LIKE LOWER(?)
-             ORDER BY j.created_at DESC, j.id DESC`
-          ).bind(`%${query}%`)
-        : env.DB.prepare(
-            `SELECT j.*,
-                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
-             FROM journals j
-             ORDER BY j.created_at DESC, j.id DESC`
-          );
-      const { results } = await stmt.all();
+      const filterBy = String(url.searchParams.get("by") || "all").trim();
+      const journals = await queryJournals(env.DB, query, filterBy);
 
       return htmlResponse(
         renderIndexPage({
           user,
           pendingCount,
-          journals: results || [],
+          journals,
           query,
+          filterBy: ["title", "author", "all"].includes(filterBy) ? filterBy : "all",
           outboxEnabled: true,
         })
       );
@@ -552,22 +621,9 @@ export default {
 
     if (path === "/api/journals" && method === "GET") {
       const query = String(url.searchParams.get("q") || "").trim();
-      const stmt = query
-        ? env.DB.prepare(
-            `SELECT j.*,
-                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
-             FROM journals j
-             WHERE LOWER(j.journal_name) LIKE LOWER(?)
-             ORDER BY j.created_at DESC, j.id DESC`
-          ).bind(`%${query}%`)
-        : env.DB.prepare(
-            `SELECT j.*,
-                    (SELECT COUNT(*) FROM comments c WHERE c.journal_id = j.id) AS comment_count
-             FROM journals j
-             ORDER BY j.created_at DESC, j.id DESC`
-          );
-      const { results } = await stmt.all();
-      return jsonResponse({ ok: true, journals: results || [] });
+      const filterBy = String(url.searchParams.get("by") || "all").trim();
+      const journals = await queryJournals(env.DB, query, filterBy);
+      return jsonResponse({ ok: true, journals });
     }
 
     // --- Read Journal ---
@@ -611,12 +667,20 @@ export default {
       )
         .bind(journalId)
         .first();
-      return htmlResponse(renderWritePage({ user, journal: journal || null }));
+      if (!journal) {
+        return htmlResponse(renderNotFoundPage(), 404);
+      }
+      // Only the author who wrote the journal can edit it
+      if (Number(journal.author_id) !== Number(user.id)) {
+        return redirectResponse(`/journal/${journalId}`);
+      }
+      return htmlResponse(renderWritePage({ user, journal }));
     }
 
     if (path === "/api/journals" && method === "POST") {
       const data = await readJsonBody(request);
       const journalName = String(data.journal_name || "").trim();
+      const flair = String(data.flair || "").trim();
       const rawHtml = String(data.content_html || "");
 
       if (!journalName) {
@@ -631,6 +695,21 @@ export default {
             ok: false,
             error: "Journal Name must be 160 characters or fewer.",
           },
+          400
+        );
+      }
+      if (!flair) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: "Please enter a Flair (Genre) before publishing.",
+          },
+          400
+        );
+      }
+      if (flair.length > 40) {
+        return jsonResponse(
+          { ok: false, error: "Flair must be 40 characters or fewer." },
           400
         );
       }
@@ -655,16 +734,17 @@ export default {
 
       const res = await env.DB.prepare(
         `INSERT INTO journals (
-          journal_name, content_html, content_text,
+          journal_name, flair, content_html, content_text,
           font_size, line_spacing, letter_spacing,
           text_color, bg_color, is_bold_default,
           font_family, text_align,
           author_id, author_email, author_name,
           written_as_admin, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
       )
         .bind(
           journalName,
+          flair,
           safeHtml,
           plainText,
           fontSize,
@@ -701,11 +781,27 @@ export default {
       const journalId = Number(journalApiMatch[1]);
       const data = await readJsonBody(request);
       const journalName = String(data.journal_name || "").trim();
+      const flair = String(data.flair || "").trim();
       const rawHtml = String(data.content_html || "");
 
       if (!journalName) {
         return jsonResponse(
           { ok: false, error: "Please enter a Journal Name." },
+          400
+        );
+      }
+      if (!flair) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: "Please enter a Flair (Genre) before saving.",
+          },
+          400
+        );
+      }
+      if (flair.length > 40) {
+        return jsonResponse(
+          { ok: false, error: "Flair must be 40 characters or fewer." },
           400
         );
       }
@@ -719,12 +815,18 @@ export default {
       }
 
       const existing = await env.DB.prepare(
-        "SELECT id FROM journals WHERE id = ?"
+        "SELECT id, author_id FROM journals WHERE id = ?"
       )
         .bind(journalId)
         .first();
       if (!existing) {
         return jsonResponse({ ok: false, error: "Journal not found." }, 404);
+      }
+      if (Number(existing.author_id) !== Number(user.id)) {
+        return jsonResponse(
+          { ok: false, error: "Only the author who wrote this journal can edit it." },
+          403
+        );
       }
 
       const fontSize = clampInt(data.font_size, 10, 48, 14);
@@ -738,7 +840,7 @@ export default {
 
       await env.DB.prepare(
         `UPDATE journals
-         SET journal_name = ?, content_html = ?, content_text = ?,
+         SET journal_name = ?, flair = ?, content_html = ?, content_text = ?,
              font_size = ?, line_spacing = ?, letter_spacing = ?,
              text_color = ?, bg_color = ?, is_bold_default = ?,
              font_family = ?, text_align = ?, updated_at = ?
@@ -746,6 +848,7 @@ export default {
       )
         .bind(
           journalName,
+          flair,
           safeHtml,
           plainText,
           fontSize,
@@ -770,12 +873,23 @@ export default {
 
     if (journalApiMatch && method === "DELETE") {
       const journalId = Number(journalApiMatch[1]);
-      const res = await env.DB.prepare("DELETE FROM journals WHERE id = ?")
+      const existing = await env.DB.prepare(
+        "SELECT id, author_id FROM journals WHERE id = ?"
+      )
         .bind(journalId)
-        .run();
-      if (!res.meta || res.meta.changes === 0) {
+        .first();
+      if (!existing) {
         return jsonResponse({ ok: false, error: "Journal not found." }, 404);
       }
+      if (Number(existing.author_id) !== Number(user.id)) {
+        return jsonResponse(
+          { ok: false, error: "Only the author who wrote this journal can delete it." },
+          403
+        );
+      }
+      await env.DB.prepare("DELETE FROM journals WHERE id = ?")
+        .bind(journalId)
+        .run();
       return jsonResponse({ ok: true });
     }
 
@@ -870,8 +984,137 @@ export default {
       return jsonResponse({ ok: true });
     }
 
-    // --- Access Management ---
+    // --- Profile Block & Edit Name (v1.3) ---
+    if (path === "/profile" && method === "GET") {
+      const profilesRes = await env.DB.prepare(
+        `SELECT u.id, u.email, u.display_name, u.is_owner, u.created_at,
+                (SELECT j.id FROM journals j WHERE j.author_id = u.id ORDER BY j.created_at DESC, j.id DESC LIMIT 1) AS recent_journal_id,
+                (SELECT j.journal_name FROM journals j WHERE j.author_id = u.id ORDER BY j.created_at DESC, j.id DESC LIMIT 1) AS recent_journal_name,
+                (SELECT j.created_at FROM journals j WHERE j.author_id = u.id ORDER BY j.created_at DESC, j.id DESC LIMIT 1) AS recent_journal_at
+         FROM users u
+         WHERE u.access_status = 'approved'
+         ORDER BY u.is_owner DESC, u.created_at ASC`
+      ).all();
+
+      const myJournalsRes = await env.DB.prepare(
+        `SELECT id, journal_name, flair, created_at
+         FROM journals
+         WHERE author_id = ?
+         ORDER BY created_at DESC, id DESC`
+      )
+        .bind(user.id)
+        .all();
+
+      return htmlResponse(
+        renderProfilePage({
+          user,
+          profiles: profilesRes.results || [],
+          myJournals: myJournalsRes.results || [],
+          pendingCount,
+          outboxEnabled: true,
+        })
+      );
+    }
+
+    if (path === "/api/profile/name" && method === "PUT") {
+      const data = await readJsonBody(request);
+      const newName = String(data.display_name || "").trim();
+      if (!newName) {
+        return jsonResponse(
+          { ok: false, error: "Please enter a valid name." },
+          400
+        );
+      }
+      if (newName.length > 80) {
+        return jsonResponse(
+          { ok: false, error: "Name must be 80 characters or fewer." },
+          400
+        );
+      }
+
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(
+          newName,
+          user.id
+        ),
+        env.DB.prepare(
+          "UPDATE journals SET author_name = ? WHERE author_id = ?"
+        ).bind(newName, user.id),
+        env.DB.prepare(
+          "UPDATE comments SET author_name = ? WHERE author_id = ?"
+        ).bind(newName, user.id),
+        env.DB.prepare(
+          "UPDATE access_requests SET display_name = ? WHERE LOWER(email) = LOWER(?)"
+        ).bind(newName, user.email),
+      ]);
+
+      return jsonResponse({
+        ok: true,
+        display_name: newName,
+        message: `Your name was updated to "${newName}". Use this new name as your password next time you log in.`,
+      });
+    }
+
+    const userRenameMatch = /^\/api\/users\/(\d+)\/name$/.exec(path);
+    if (userRenameMatch && method === "PUT") {
+      if (!user.is_owner) {
+        return jsonResponse(
+          { ok: false, error: "Only the blog owner can rename other members." },
+          403
+        );
+      }
+      const targetId = Number(userRenameMatch[1]);
+      const data = await readJsonBody(request);
+      const newName = String(data.display_name || "").trim();
+      if (!newName || newName.length > 80) {
+        return jsonResponse(
+          { ok: false, error: "Please enter a name between 1 and 80 characters." },
+          400
+        );
+      }
+
+      const targetUser = await env.DB.prepare(
+        "SELECT id, email FROM users WHERE id = ?"
+      )
+        .bind(targetId)
+        .first();
+      if (!targetUser) {
+        return jsonResponse({ ok: false, error: "User not found." }, 404);
+      }
+
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(
+          newName,
+          targetId
+        ),
+        env.DB.prepare(
+          "UPDATE journals SET author_name = ? WHERE author_id = ?"
+        ).bind(newName, targetId),
+        env.DB.prepare(
+          "UPDATE comments SET author_name = ? WHERE author_id = ?"
+        ).bind(newName, targetId),
+        env.DB.prepare(
+          "UPDATE access_requests SET display_name = ? WHERE LOWER(email) = LOWER(?)"
+        ).bind(newName, targetUser.email),
+      ]);
+
+      return jsonResponse({
+        ok: true,
+        display_name: newName,
+        message: `Updated ${targetUser.email} to "${newName}".`,
+      });
+    }
+
+    // --- Access Management (Owner-only in v1.3) ---
     if ((path === "/access" || path === "/invites") && method === "GET") {
+      /* FUTURE CO-OWNER UPDATION:
+         Currently restricted strictly to user.is_owner.
+         To allow selective co-owners later, update this check to:
+         if (!user.is_owner && !user.is_co_owner) { return redirectResponse("/"); }
+      */
+      if (!user.is_owner) {
+        return redirectResponse("/");
+      }
       const membersRes = await env.DB.prepare(
         `SELECT id, email, display_name, is_owner, access_status, approved_by, created_at, last_login_at
          FROM users

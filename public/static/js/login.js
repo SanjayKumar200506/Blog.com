@@ -3,6 +3,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const bootstrapForm = document.getElementById("bootstrapForm");
     const enterForm = document.getElementById("enterEmailForm");
     const enterEmailInput = document.getElementById("enterEmail");
+    const enterNameInput = document.getElementById("enterName");
+    const toggleEnterName = document.getElementById("toggleEnterName");
 
     const modalBackdrop = document.getElementById("requestModalBackdrop");
     const closeModalBtn = document.getElementById("closeModalBtn");
@@ -23,8 +25,9 @@ document.addEventListener("DOMContentLoaded", () => {
         modalMessage.className = `alert alert-${kind}`;
     }
 
-    function openRequestModal(email, requestStatus) {
+    function openRequestModal(email, name, requestStatus) {
         reqEmailInput.value = email || "";
+        reqNameInput.value = name || "";
         modalMessage.className = "alert hidden";
         if (requestStatus === "pending") {
             modalSubtitle.textContent =
@@ -34,11 +37,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 "This email is not registered yet. Enter your name and email ID to request access.";
         }
         modalBackdrop.classList.remove("hidden");
-        reqNameInput.focus();
+        if (reqNameInput.value) {
+            reqNameInput.select();
+        } else {
+            reqNameInput.focus();
+        }
     }
 
     function closeRequestModal() {
         modalBackdrop.classList.add("hidden");
+    }
+
+    if (toggleEnterName && enterNameInput) {
+        toggleEnterName.addEventListener("change", () => {
+            enterNameInput.type = toggleEnterName.checked ? "text" : "password";
+        });
     }
 
     if (closeModalBtn) closeModalBtn.addEventListener("click", closeRequestModal);
@@ -74,11 +87,12 @@ document.addEventListener("DOMContentLoaded", () => {
             e.preventDefault();
             msgBox.className = "alert hidden";
             const email = enterEmailInput.value.trim();
+            const name = enterNameInput ? enterNameInput.value.trim() : "";
 
             const res = await fetch("/api/auth/enter", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email, name }),
             });
             const data = await res.json();
             if (res.ok && data.ok) {
@@ -87,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (data.registered === false) {
-                openRequestModal(data.email || email, data.request_status);
+                openRequestModal(data.email || email, data.name || name, data.request_status);
                 return;
             }
             showMessage(data.error || "Could not enter blog.", "error");
@@ -113,6 +127,7 @@ document.addEventListener("DOMContentLoaded", () => {
             showModalMessage(data.message, "success");
             if (data.already_approved && enterEmailInput) {
                 enterEmailInput.value = email;
+                if (enterNameInput) enterNameInput.value = name;
             }
         });
     }

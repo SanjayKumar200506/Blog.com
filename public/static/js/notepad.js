@@ -1,6 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
     const editor = document.getElementById("notepadEditor");
     const journalNameInput = document.getElementById("journalNameInput");
+    const journalFlairInput = document.getElementById("journalFlairInput");
     const windowTitleText = document.getElementById("windowTitleText");
     const boldBtn = document.getElementById("boldBtn");
     const italicBtn = document.getElementById("italicBtn");
@@ -365,12 +366,18 @@ document.addEventListener("DOMContentLoaded", () => {
     async function publishJournal() {
         hideToast();
         const journal_name = journalNameInput.value.trim();
+        const flair = journalFlairInput ? journalFlairInput.value.trim() : "";
         const plain = (editor.innerText || "").trim();
         const content_html = editor.innerHTML;
 
         if (!journal_name) {
             showToast("Please enter a Journal Name before publishing.", "error");
             journalNameInput.focus();
+            return;
+        }
+        if (!flair) {
+            showToast("Please enter a Flair (Genre) before publishing.", "error");
+            if (journalFlairInput) journalFlairInput.focus();
             return;
         }
         if (!plain) {
@@ -389,6 +396,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     journal_name,
+                    flair,
                     content_html,
                     font_family: fontFamilySelect.value,
                     font_size: Number(fontSizeSelect.value),

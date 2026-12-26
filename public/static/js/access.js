@@ -53,6 +53,31 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    document.querySelectorAll(".edit-member-name-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const currentName = btn.dataset.name || "";
+            const nextName = prompt("Enter the new name (also updates their login password):", currentName);
+            if (nextName === null) return;
+            const trimmed = nextName.trim();
+            if (!trimmed) {
+                showMsg("Name cannot be empty.", "error");
+                return;
+            }
+            const res = await fetch(`/api/users/${btn.dataset.id}/name`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ display_name: trimmed }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                showMsg(data.error || "Could not update name.", "error");
+                return;
+            }
+            showMsg(data.message, "success");
+            setTimeout(() => window.location.reload(), 600);
+        });
+    });
+
     document.querySelectorAll(".revoke-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
             if (!confirm("Revoke access for this member?")) return;
